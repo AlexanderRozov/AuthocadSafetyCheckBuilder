@@ -102,7 +102,9 @@ namespace Pt.ui
             calculate.Click += (s, e) => CalculateBos();
             var place = new Button { Text = "Разместить БОС и трассы", AutoSize = true };
             place.Click += (s, e) => PlaceBos();
-            actions.Controls.Add(calculate); actions.Controls.Add(place);
+            var report = new Button { Text = "Ведомость БОС", AutoSize = true };
+            report.Click += (s, e) => RunCommand("PTBOSREPORT");
+            actions.Controls.Add(calculate); actions.Controls.Add(place); actions.Controls.Add(report);
             bos.Controls.Add(actions, 0, 7);
 
             tabs.TabPages.Add(CreateInfoPage("Размещение объектов", "Создание таблицы и импорт легенды выполняются в контексте чертежа.", new[] { "PTPICKNEWTABLE", "PTPICKLEGENDTABLE" }));
@@ -190,6 +192,12 @@ namespace Pt.ui
         {
             var doc = Autodesk.AutoCAD.ApplicationServices.Application.DocumentManager.MdiActiveDocument;
             if (doc == null) { SetStatus("Нет активного чертежа."); return; }
+            if (command == "PTBOSREPORT")
+            {
+                doc.SendStringToExecute(command + " ", true, false, false);
+                SetStatus("Формирование ведомости БОС...");
+                return;
+            }
             if (command == "PTPICKNEWTABLE")
                 PtInteractionSession.BeginCreateTable();
             else if (command == "PTPICKLEGENDTABLE")

@@ -470,6 +470,10 @@ namespace Pt.ui
                 PtInteractionSession.BeginCreateTable();
             else if (command == "PTPICKLEGENDTABLE")
                 PtInteractionSession.BeginImportLegendTable();
+            else if (command == "PTIMPORTCSV")
+            {
+                // The selected file path is passed through the pending import request.
+            }
             else if (command == "PTPICKDETECTOR" || command == "PTPICKPRECREATE")
             {
                 if (PtInteractionSession.Type == PtInteractionSession.InteractionType.None)

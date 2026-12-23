@@ -34,6 +34,7 @@ namespace Pt.ui
             InitDetectorTab();
             InitTemplatesTab();
             InitHotkeysTab();
+            InitBosTab();
             RefreshTables();
             ApplyPendingHotkeySelection();
         }

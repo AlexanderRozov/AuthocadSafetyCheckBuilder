@@ -154,6 +154,7 @@ namespace Pt.ui
             for (var i = 0; i < (int)_zoneCount.Value; i++)
                 _zones.Add(new BosZoneInput { IsActive = true, Name = "ЗКСПС " + (i + 1), ZoneLengthMeters = 0, LeadLengthMeters = 0 });
             _lastPlan = null;
+            _excelDocument = null;
             _result.Text = "Введите длины зон и выполните расчёт.";
         }
 

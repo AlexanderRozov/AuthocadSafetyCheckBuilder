@@ -24,14 +24,14 @@ namespace Pt.ui
         private readonly CheckBox _fire;
         private readonly CheckBox _du;
         private readonly TextBox _result;
-        private readonly ComboBox _detectorTable;
-        private readonly ListBox _detectorZones;
-        private readonly NumericUpDown _detectorRadius;
-        private readonly ComboBox _detectorDirection;
-        private readonly ComboBox _detectorHatch;
-        private readonly Label _detectorStepHint;
-        private readonly ListBox _templatesList;
-        private readonly TextBox _templateName;
+        private ComboBox _detectorTable;
+        private ListBox _detectorZones;
+        private NumericUpDown _detectorRadius;
+        private ComboBox _detectorDirection;
+        private ComboBox _detectorHatch;
+        private Label _detectorStepHint;
+        private ListBox _templatesList;
+        private TextBox _templateName;
         private BosPlanResult _lastPlan;
 
         public PtPaletteControl()

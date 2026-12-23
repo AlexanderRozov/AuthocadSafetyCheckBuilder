@@ -19,6 +19,12 @@ namespace AutoCadPlugin.Commands
             PtInteractionScheduler.RunWhenIdle(ShowMainWindowNow);
         }
 
+        [CommandMethod("PTBOS")]
+        public void ShowBosPanel()
+        {
+            PtInteractionScheduler.RunWhenIdle(ShowMainWindowNow);
+        }
+
         [CommandMethod("PTPANEL")]
         public void ShowPanel()
         {

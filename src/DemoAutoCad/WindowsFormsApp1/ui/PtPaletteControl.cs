@@ -105,9 +105,9 @@ namespace Pt.ui
             actions.Controls.Add(calculate); actions.Controls.Add(place);
             bos.Controls.Add(actions, 0, 7);
 
-            tabs.TabPages.Add(CreateInfoPage("Размещение объектов", "Операции чертежа выполняются командами AutoCAD.", new[] { "PLACEPT", "PTPANEL" }));
-            tabs.TabPages.Add(CreateInfoPage("Извещатели", "Размещение по контуру запускается из командной строки AutoCAD.", new[] { "PTPICKDETECTOR" }));
-            tabs.TabPages.Add(CreateInfoPage("Шаблоны и таблицы", "Инструменты импорта и создания шаблонов.", new[] { "PTPICKPRECREATE", "PTPICKLEGENDTABLE", "PTPICKNEWTABLE" }));
+            tabs.TabPages.Add(CreateInfoPage("Размещение объектов", "Создание таблицы и импорт легенды выполняются в контексте чертежа.", new[] { "PTPICKNEWTABLE", "PTPICKLEGENDTABLE" }));
+            tabs.TabPages.Add(CreateInfoPage("Извещатели", "Перенос настройки зон, выбора таблицы и параметров расстановки из прежнего интерфейса ещё не завершён.", new string[0]));
+            tabs.TabPages.Add(CreateInfoPage("Шаблоны", "Перенос управления библиотекой шаблонов из прежнего интерфейса ещё не завершён.", new string[0]));
 
             _statusLabel = new Label { AutoSize = true, Dock = DockStyle.Fill, Text = "Готово.", Padding = new Padding(0, 8, 0, 0) };
             root.Controls.Add(_statusLabel, 0, 2);
@@ -190,6 +190,16 @@ namespace Pt.ui
         {
             var doc = Autodesk.AutoCAD.ApplicationServices.Application.DocumentManager.MdiActiveDocument;
             if (doc == null) { SetStatus("Нет активного чертежа."); return; }
+            if (command == "PTPICKNEWTABLE")
+                PtInteractionSession.BeginCreateTable();
+            else if (command == "PTPICKLEGENDTABLE")
+                PtInteractionSession.BeginImportLegendTable();
+            else
+            {
+                SetStatus("Для команды " + command + " ещё не перенесены параметры интерфейса.");
+                return;
+            }
+
             doc.SendStringToExecute(command + " ", true, false, false);
             SetStatus("Команда передана AutoCAD: " + command);
         }

@@ -205,13 +205,18 @@ namespace Pt.Services
                     if (number <= 0) throw RowError(BosSheet, row, "Номер БОС должен быть больше нуля.");
                     if (string.IsNullOrWhiteSpace(model)) throw RowError(BosSheet, row, "Не указана модель БОС.");
                     if (units.ContainsKey(number)) throw RowError(BosSheet, row, "Номер БОС повторяется.");
+                    var channels = ReadOptionalInt(bosSheet, row, bosHeader, "Каналов");
+                    var plannedLength = ReadOptionalDouble(bosSheet, row, bosHeader, "Расчётная длина, м");
+                    var actualLength = ReadOptionalDouble(bosSheet, row, bosHeader, "Фактическая длина, м");
+                    if (channels < 0 || plannedLength < 0 || actualLength < 0)
+                        throw RowError(BosSheet, row, "Каналы и длины не могут быть отрицательными.");
                     units.Add(number, new BosExcelUnit
                     {
                         Number = number,
                         Model = model,
-                        Channels = ReadOptionalInt(bosSheet, row, bosHeader, "Каналов"),
-                        PlannedLengthMeters = ReadOptionalDouble(bosSheet, row, bosHeader, "Расчётная длина, м"),
-                        ActualLengthMeters = ReadOptionalDouble(bosSheet, row, bosHeader, "Фактическая длина, м")
+                        Channels = channels,
+                        PlannedLengthMeters = plannedLength,
+                        ActualLengthMeters = actualLength
                     });
                 }
 
@@ -230,9 +235,13 @@ namespace Pt.Services
                     if (zoneLength < 0 || leadLength < 0)
                         throw RowError(ZonesSheet, row, "Длины не могут быть отрицательными.");
                     var activeText = ReadOptionalText(zonesSheet, row, zoneHeader, "Активна");
+                    var zoneName = ReadText(zonesSheet, row, zoneHeader, "Зона");
+                    if (string.IsNullOrWhiteSpace(zoneName))
+                        throw RowError(ZonesSheet, row, "Не указано имя зоны.");
+                    var zoneChannels = zoneChannels;
                     unit.Zones.Add(new BosExcelZone
                     {
-                        Name = ReadText(zonesSheet, row, zoneHeader, "Зона"),
+                        Name = zoneName,
                         IsActive = !string.Equals(activeText, "Нет", StringComparison.OrdinalIgnoreCase) &&
                                    !string.Equals(activeText, "No", StringComparison.OrdinalIgnoreCase) &&
                                    activeText != "0",

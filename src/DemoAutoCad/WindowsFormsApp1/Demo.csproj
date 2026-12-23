@@ -79,13 +79,6 @@
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
 
-  <!-- WPF shell retired: AutoCAD UI is hosted by PaletteSet + WinForms. -->
-  <ItemGroup>
-    <Compile Remove="ui\PtMainWindow*.cs" />
-    <Page Remove="ui\PtMainWindow.xaml" />
-    <None Remove="ui\PtMainWindow.xaml" />
-  </ItemGroup>
-
   <ItemGroup>
     <Compile Remove="ui\ContextForm.cs" />
     <Compile Remove="ui\ContextForm.Designer.cs" />

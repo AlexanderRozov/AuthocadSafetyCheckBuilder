@@ -171,7 +171,7 @@ namespace Pt.ui
         private static NumericUpDown Number(int min, int max, int value) => new NumericUpDown { Minimum = min, Maximum = max, Value = value, Width = 62 };
         private static NumericUpDown Money() => new NumericUpDown { Minimum = 0, Maximum = 100000000, DecimalPlaces = 2, Increment = 1, Width = 90, ThousandsSeparator = true };
 
-        private Control CreateInfoPage(string heading, string description, string[] commands)
+        private TabPage CreateInfoPage(string heading, string description, string[] commands)
         {
             var page = new TabPage(heading);
             var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(8) };

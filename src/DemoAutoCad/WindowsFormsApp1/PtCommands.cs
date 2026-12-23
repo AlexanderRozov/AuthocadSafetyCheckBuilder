@@ -13,6 +13,10 @@ namespace AutoCadPlugin.Commands
     {
         private static readonly Pt.Abstractions.ILayoutManager Layout = PtServiceRegistry.LayoutManager;
         public static string PendingCsvImportPath { get; set; }
+        public static string PendingDwgImportPath { get; set; }
+        public static string PendingDwgBlockName { get; set; }
+        public static string PendingDwgDisplayName { get; set; }
+        public static string PendingDwgDescription { get; set; }
 
 
         [CommandMethod("PLACEPT")]
@@ -137,6 +141,36 @@ namespace AutoCadPlugin.Commands
             catch (System.Exception ex)
             {
                 doc.Editor.WriteMessage("\\nОшибка импорта CSV: " + ex.Message);
+            }
+        }
+
+        [CommandMethod("PTIMPORTDWGTEMPLATE", CommandFlags.Modal)]
+        public void ImportTemplateFromDwg()
+        {
+            var doc = AcApp.DocumentManager.MdiActiveDocument;
+            var path = PendingDwgImportPath;
+            var blockName = PendingDwgBlockName;
+            var displayName = PendingDwgDisplayName;
+            var description = PendingDwgDescription;
+            PendingDwgImportPath = PendingDwgBlockName = PendingDwgDisplayName = PendingDwgDescription = null;
+            if (doc == null || string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(blockName))
+                return;
+
+            try
+            {
+                var template = PrecreatedBlockService.ImportFromDrawing(
+                    doc.Database, path, blockName,
+                    string.IsNullOrWhiteSpace(displayName) ? blockName : displayName,
+                    string.IsNullOrWhiteSpace(displayName) ? blockName : displayName,
+                    description);
+                PtPersistenceService.Save(doc.Database, PtDocumentRegistry.GetByDatabase(doc.Database));
+                doc.Editor.WriteMessage("\\nИмпортирован шаблон «" + template.DisplayLabel + "», блок: " + template.BlockName);
+                PtPaletteHost.RefreshForActiveDocument();
+                doc.Editor.Regen();
+            }
+            catch (System.Exception ex)
+            {
+                doc.Editor.WriteMessage("\\nОшибка импорта DWG: " + ex.Message);
             }
         }
 

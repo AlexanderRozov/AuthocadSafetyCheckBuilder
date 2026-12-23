@@ -49,6 +49,70 @@ namespace AutoCadPlugin.Commands
             ExecutePickDetector();
         }
 
+        [CommandMethod("PTDELETEDETECTORZONE", CommandFlags.Modal)]
+        public void DeleteDetectorZone()
+        {
+            var doc = AcApp.DocumentManager.MdiActiveDocument;
+            if (doc == null) return;
+            var idPrompt = new PromptStringOptions("\\nID зоны для удаления: ") { AllowSpaces = false };
+            var idResult = doc.Editor.GetString(idPrompt);
+            if (idResult.Status != PromptStatus.OK) return;
+            Guid zoneId;
+            if (!Guid.TryParse(idResult.StringResult, out zoneId))
+            {
+                doc.Editor.WriteMessage("\\nНекорректный ID зоны.");
+                return;
+            }
+
+            try
+            {
+                DetectorPlacementService.DeleteZone(doc.Database, zoneId);
+                doc.Editor.WriteMessage("\\nЗона и связанные извещатели удалены.");
+                doc.Editor.Regen();
+            }
+            catch (System.Exception ex)
+            {
+                doc.Editor.WriteMessage("\\nОшибка удаления зоны: " + ex.Message);
+            }
+        }
+
+        [CommandMethod("PTSETHATCH", CommandFlags.Modal)]
+        public void SetDetectorHatch()
+        {
+            var doc = AcApp.DocumentManager.MdiActiveDocument;
+            if (doc == null) return;
+            var idPrompt = new PromptStringOptions("\\nID зоны для изменения штриховки: ") { AllowSpaces = false };
+            var idResult = doc.Editor.GetString(idPrompt);
+            if (idResult.Status != PromptStatus.OK) return;
+            Guid zoneId;
+            if (!Guid.TryParse(idResult.StringResult, out zoneId))
+            {
+                doc.Editor.WriteMessage("\\nНекорректный ID зоны.");
+                return;
+            }
+
+            var patternPrompt = new PromptStringOptions("\\nИмя шаблона штриховки (например ANSI31 или SOLID): ") { AllowSpaces = false };
+            var patternResult = doc.Editor.GetString(patternPrompt);
+            if (patternResult.Status != PromptStatus.OK) return;
+            var pattern = patternResult.StringResult.Trim();
+            if (string.IsNullOrWhiteSpace(pattern))
+            {
+                doc.Editor.WriteMessage("\\nИмя штриховки не задано.");
+                return;
+            }
+
+            try
+            {
+                DetectorPlacementService.ApplyHatchPattern(doc.Database, zoneId, pattern);
+                doc.Editor.WriteMessage("\\nШтриховка зоны обновлена: " + pattern);
+                doc.Editor.Regen();
+            }
+            catch (System.Exception ex)
+            {
+                doc.Editor.WriteMessage("\\nОшибка изменения штриховки: " + ex.Message);
+            }
+        }
+
         [CommandMethod("PTPICKPRECREATE", CommandFlags.Modal | CommandFlags.Interruptible)]
         public void PickPrecreatedTemplate()
         {

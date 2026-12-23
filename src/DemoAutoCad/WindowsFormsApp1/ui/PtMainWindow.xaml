@@ -373,6 +373,84 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+                    <TabItem Header="БОС и кабели">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="8">
+                        <TextBlock Text="Количество ЗКСПС:" Margin="0,0,0,4"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Создать зоны" Padding="10,4"
+                                    Margin="8,0,0,0" Click="BtnGenerateBosZones_OnClick"/>
+                            <TextBox x:Name="txtBosZoneCount" Text="1" Width="90"
+                                     HorizontalAlignment="Left"/>
+                        </DockPanel>
+
+                        <TextBlock Text="Зоны и длины кабеля, м:" FontWeight="Bold" Margin="0,0,0,4"/>
+                        <DataGrid x:Name="dgvBosZones" Height="190" Margin="0,0,0,10"
+                                  AutoGenerateColumns="False" CanUserAddRows="False"
+                                  CanUserDeleteRows="False" HeadersVisibility="Column">
+                            <DataGrid.Columns>
+                                <DataGridCheckBoxColumn Header="Учитывать" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="78"/>
+                                <DataGridTextColumn Header="Зона" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTextColumn Header="Длина ЧЭ в зоне" Binding="{Binding ZoneLengthMeters, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
+                                <DataGridTextColumn Header="Подводящий участок" Binding="{Binding LeadLengthMeters, UpdateSourceTrigger=PropertyChanged}" Width="135"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <TextBlock Text="Параметры алгоритма" FontWeight="Bold" Margin="0,0,0,6"/>
+                        <WrapPanel Margin="0,0,0,8">
+                            <CheckBox x:Name="chkBosFireExtinguishing" Content="Тушение" Margin="0,0,18,0"/>
+                            <CheckBox x:Name="chkBosDuControl" Content="Управление ДУ"/>
+                        </WrapPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                <TextBlock Text="Служебные каналы:"/>
+                                <TextBox x:Name="txtBosServiceChannels" Text="10" Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Тип АР:"/>
+                                <ComboBox x:Name="cmbBosArModule" DisplayMemberPath="Name" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="Ставки для расчёта стоимости (необязательно)" FontWeight="Bold" Margin="0,0,0,6"/>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                <TextBlock Text="Кабель / м"/>
+                                <TextBox x:Name="txtBosCableRate" Text="0" Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,6,0">
+                                <TextBlock Text="БОС / шт."/>
+                                <TextBox x:Name="txtBosUnitCost" Text="0" Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="АР / шт."/>
+                                <TextBox x:Name="txtBosArUnitCost" Text="0" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Button Content="Рассчитать БОС, АР и кабель" HorizontalAlignment="Left"
+                                Padding="14,6" Margin="0,0,0,8" Click="BtnCalculateBos_OnClick"/>
+                        <Border BorderBrush="#888" BorderThickness="1" CornerRadius="3" Padding="8" Margin="0,0,0,8">
+                            <TextBlock x:Name="lblBosCalculationResult" TextWrapping="Wrap"
+                                       Text="Введите зоны и выполните расчёт."/>
+                        </Border>
+                        <Button x:Name="btnPlaceBos" Content="Разместить БОС и проложить трассы на чертеже"
+                                HorizontalAlignment="Left" Padding="14,6" IsEnabled="False"
+                                Click="BtnPlaceBos_OnClick"/>
+                        <TextBlock Text="При размещении укажите точку каждого БОС, затем последовательно отметьте поворотные точки кабеля и конечную точку зоны. Enter завершает маршрут."
+                                   TextWrapping="Wrap" Foreground="Gray" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
 
         <Button Grid.Row="1" Content="Закрыть" HorizontalAlignment="Right" Margin="0,10,0,0"

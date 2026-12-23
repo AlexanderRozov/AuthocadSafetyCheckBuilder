@@ -1,5 +1,4 @@
 using Autodesk.AutoCAD.Windows;
-using System;
 using System.Drawing;
 
 namespace Pt.ui
@@ -42,9 +41,5 @@ namespace Pt.ui
             _control?.SetStatus(message);
         }
 
-        private static void OnStateChanged(object sender, PaletteSetStateEventArgs e)
-        {
-            // Keep the palette alive across document switches; AutoCAD owns its window.
-        }
     }
 }

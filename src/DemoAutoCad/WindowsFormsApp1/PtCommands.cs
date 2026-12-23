@@ -74,6 +74,7 @@ namespace AutoCadPlugin.Commands
             {
                 DetectorPlacementService.DeleteZone(doc.Database, zoneId);
                 doc.Editor.WriteMessage("\\nЗона и связанные извещатели удалены.");
+                PtPaletteHost.RefreshForActiveDocument();
                 doc.Editor.Regen();
             }
             catch (System.Exception ex)
@@ -111,6 +112,7 @@ namespace AutoCadPlugin.Commands
             {
                 DetectorPlacementService.ApplyHatchPattern(doc.Database, zoneId, pattern);
                 doc.Editor.WriteMessage("\\nШтриховка зоны обновлена: " + pattern);
+                PtPaletteHost.RefreshForActiveDocument();
                 doc.Editor.Regen();
             }
             catch (System.Exception ex)

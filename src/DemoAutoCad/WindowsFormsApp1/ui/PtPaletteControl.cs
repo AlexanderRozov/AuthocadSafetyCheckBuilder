@@ -35,6 +35,7 @@ namespace Pt.ui
         private ListBox _templatesList;
         private TextBox _templateName;
         private BosPlanResult _lastPlan;
+        private BosExcelDocument _excelDocument;
 
         public PtPaletteControl()
         {
@@ -52,7 +53,7 @@ namespace Pt.ui
             root.Controls.Add(tabs, 0, 1);
 
             var bosTab = new TabPage("БОС");
-            var bos = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 8, AutoScroll = true, Padding = new Padding(6) };
+            var bos = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 9, AutoScroll = true, Padding = new Padding(6) };
             bos.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             bos.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             bos.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
@@ -117,6 +118,15 @@ namespace Pt.ui
             actions.Controls.Add(calculate); actions.Controls.Add(place); actions.Controls.Add(report);
             bos.Controls.Add(actions, 0, 7);
 
+            var excelActions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
+            var importExcel = new Button { Text = "Импорт Excel", AutoSize = true };
+            importExcel.Click += (s, e) => ImportBosExcel();
+            var exportExcel = new Button { Text = "Экспорт Excel", AutoSize = true };
+            exportExcel.Click += (s, e) => ExportBosExcel();
+            excelActions.Controls.Add(importExcel);
+            excelActions.Controls.Add(exportExcel);
+            bos.Controls.Add(excelActions, 0, 8);
+
             tabs.TabPages.Add(CreateInfoPage("Размещение объектов", "Создание таблицы и импорт легенды выполняются в контексте чертежа.", new[] { "PTPICKNEWTABLE", "PTPICKLEGENDTABLE" }));
             tabs.TabPages.Add(CreateDetectorPage());
             tabs.TabPages.Add(CreateTemplatePage());
@@ -154,6 +164,7 @@ namespace Pt.ui
                     CableCostPerMeter = (double)_cableRate.Value, BosUnitCost = (double)_bosRate.Value, ArUnitCost = (double)_arRate.Value
                 };
                 _lastPlan = BosPlanningService.Calculate(request);
+                _excelDocument = null;
                 var costsEntered = request.CableCostPerMeter > 0 || request.BosUnitCost > 0 || request.ArUnitCost > 0;
                 _result.Text = string.Format(CultureInfo.CurrentCulture,
                     "Алгоритм: {0}\r\nАктивных зон: {1}; каналов всего: {2}\r\nДлина без коэффициента: {3:N2} м; расчётная длина: {4:N2} м\r\nБОС: {5} × {6}\r\nАР: {7} × {8}\r\nСтоимость: {9}\r\n\r\n{10}",
@@ -170,6 +181,78 @@ namespace Pt.ui
             {
                 _lastPlan = null;
                 MessageBox.Show(ex.Message, "Расчёт БОС", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void ImportBosExcel()
+        {
+            using (var dialog = new OpenFileDialog
+            {
+                Filter = "Книга Excel (*.xlsx)|*.xlsx",
+                Title = "Импорт исходных данных БОС из Excel"
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    _excelDocument = BosExcelExchangeService.Import(dialog.FileName);
+                    _lastPlan = null;
+                    var lines = _excelDocument.Units.OrderBy(x => x.Number).Select(unit =>
+                        string.Format(CultureInfo.CurrentCulture,
+                            "БОС №{0}: {1}; каналов {2}; зон {3}; длина {4:N2} м",
+                            unit.Number, unit.Model, unit.Channels, unit.Zones.Count, unit.PlannedLengthMeters));
+                    _result.Text = "Загружено из Excel: " + Path.GetFileName(dialog.FileName) +
+                        "\r\nБОС: " + _excelDocument.Units.Count +
+                        "\r\nАлгоритм: " + (_excelDocument.Algorithm ?? string.Empty) +
+                        "\r\nАР: " + (_excelDocument.ArModule ?? string.Empty) +
+                        "\r\n\r\n" + string.Join("\r\n", lines) +
+                        "\r\n\r\nДанные разных моделей БОС сохранены раздельно. Для повторного обмена используйте экспорт Excel.";
+                    SetStatus("Excel загружен. Обнаружено БОС: " + _excelDocument.Units.Count + ".");
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(ex.Message, "Импорт Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    SetStatus("Импорт Excel не выполнен.");
+                }
+            }
+        }
+
+        private void ExportBosExcel()
+        {
+            try
+            {
+                BosExcelDocument document;
+                if (_lastPlan != null)
+                    document = BosExcelExchangeService.FromPlan(_lastPlan);
+                else if (_excelDocument != null)
+                    document = _excelDocument;
+                else
+                {
+                    MessageBox.Show("Сначала выполните расчёт или импортируйте Excel-книгу.", "Экспорт Excel",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                using (var dialog = new SaveFileDialog
+                {
+                    Filter = "Книга Excel (*.xlsx)|*.xlsx",
+                    DefaultExt = "xlsx",
+                    AddExtension = true,
+                    FileName = "Ведомость_БОС.xlsx",
+                    Title = "Экспорт данных БОС в Excel"
+                })
+                {
+                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                    BosExcelExchangeService.Export(dialog.FileName, document);
+                    SetStatus("Excel сохранён: " + dialog.FileName);
+                    MessageBox.Show("Файл Excel успешно сформирован.", "Экспорт Excel",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "Экспорт Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                SetStatus("Экспорт Excel не выполнен.");
             }
         }
 

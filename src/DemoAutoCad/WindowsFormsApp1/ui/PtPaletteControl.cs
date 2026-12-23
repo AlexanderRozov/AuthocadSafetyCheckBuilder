@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
+using AutoCadPlugin.Commands;
 using Pt.Models;
 using Pt.Services;
 
@@ -314,6 +315,9 @@ namespace Pt.ui
             var importLegend = new Button { Text = "Импорт из таблицы легенды", AutoSize = true };
             importLegend.Click += (s, e) => RunCommand("PTPICKLEGENDTABLE");
             actions.Controls.Add(importLegend);
+            var importCsv = new Button { Text = "Импорт CSV", AutoSize = true };
+            importCsv.Click += (s, e) => ImportTemplatesFromCsv();
+            actions.Controls.Add(importCsv);
             var delete = new Button { Text = "Удалить выбранный шаблон", AutoSize = true };
             delete.Click += (s, e) => DeleteSelectedTemplate();
             actions.Controls.Add(delete);
@@ -321,9 +325,23 @@ namespace Pt.ui
             refresh.Click += (s, e) => RefreshTemplates();
             actions.Controls.Add(refresh);
             root.Controls.Add(actions, 0, 3);
-            root.Controls.Add(new Label { AutoSize = true, Text = "Импорт CSV/DWG и удаление шаблонов требуют отдельного безопасного сценария в контексте документа." }, 0, 4);
+            root.Controls.Add(new Label { AutoSize = true, Text = "Импорт DWG доступен следующим этапом. CSV импортируется в контексте активного чертежа." }, 0, 4);
             RefreshTemplates();
             return page;
+        }
+
+        private void ImportTemplatesFromCsv()
+        {
+            using (var dialog = new OpenFileDialog
+            {
+                Filter = "CSV / TXT (*.csv;*.txt)|*.csv;*.txt|Все файлы (*.*)|*.*",
+                Title = "Выберите CSV-файл экспорта легенды"
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                PtCommands.PendingCsvImportPath = dialog.FileName;
+                RunCommand("PTIMPORTCSV");
+            }
         }
 
         private void DeleteSelectedTemplate()

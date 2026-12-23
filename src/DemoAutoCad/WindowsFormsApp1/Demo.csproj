@@ -61,6 +61,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.102.3" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Reference Include="accoremgd">
       <HintPath>$(AutoCadDir)\accoremgd.dll</HintPath>
       <Private>False</Private>

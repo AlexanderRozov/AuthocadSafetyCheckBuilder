@@ -1,0 +1,209 @@
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.Colors;
+using Autodesk.AutoCAD.DatabaseServices;
+using Autodesk.AutoCAD.EditorInput;
+using Autodesk.AutoCAD.Geometry;
+using Autodesk.AutoCAD.Runtime;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Pt.Models;
+using Pt.Services;
+
+namespace AutoCadPlugin.Commands
+{
+    public sealed class BosCommands
+    {
+        [CommandMethod("PTPLACEBOS", CommandFlags.Modal | CommandFlags.Interruptible)]
+        public void PlaceBosAndCableRoutes()
+        {
+            var plan = BosPlacementSession.Take();
+            var doc = Application.DocumentManager.MdiActiveDocument;
+            if (doc == null || plan == null)
+            {
+                PtCommands.CompleteExternalInteraction(false);
+                return;
+            }
+
+            var editor = doc.Editor;
+            var placements = new List<BosUnitPlacement>();
+            var completed = false;
+
+            try
+            {
+                foreach (var unit in plan.Assignments)
+                {
+                    var bosPoint = editor.GetPoint(
+                        string.Format("\nУкажите точку установки {0} {1}/{2}:",
+                            plan.BosModel.Name, unit.Number, plan.BosCount));
+                    if (bosPoint.Status != PromptStatus.OK)
+                        return;
+
+                    var placement = new BosUnitPlacement { Unit = unit, BosPoint = bosPoint.Value };
+                    foreach (var zone in unit.Zones)
+                    {
+                        editor.WriteMessage(string.Format(
+                            "\nМаршрут к {0}. Укажите точки трассы по порядку, включая конечную точку зоны; Enter — завершить.",
+                            zone.Name));
+
+                        var points = PickRoutePoints(editor, zone.Name);
+                        if (points == null || points.Count == 0)
+                            return;
+
+                        placement.Routes.Add(new BosZoneRoute { Zone = zone, Points = points });
+                    }
+
+                    placements.Add(placement);
+                }
+
+                using (var tr = doc.Database.TransactionManager.StartTransaction())
+                {
+                    var space = (BlockTableRecord)tr.GetObject(
+                        doc.Database.CurrentSpaceId, OpenMode.ForWrite);
+                    EnsureLayer(tr, doc.Database, "PT_BOS", 3);
+                    EnsureLayer(tr, doc.Database, "PT_CABLE", 4);
+                    EnsureLayer(tr, doc.Database, "PT_BOS_TEXT", 7);
+
+                    foreach (var placement in placements)
+                    {
+                        DrawBosMarker(tr, space, placement, plan);
+                        foreach (var route in placement.Routes)
+                            DrawCableRoute(tr, space, placement.BosPoint, route);
+                    }
+
+                    tr.Commit();
+                }
+
+                var routeCount = placements.Sum(p => p.Routes.Count);
+                editor.WriteMessage(string.Format(
+                    "\nРазмещено БОС: {0}; проложено кабельных трасс: {1}.",
+                    placements.Count, routeCount));
+                editor.Regen();
+                completed = true;
+            }
+            catch (System.Exception ex)
+            {
+                editor.WriteMessage("\nОшибка размещения БОС: " + ex.Message);
+            }
+            finally
+            {
+                PtCommands.CompleteExternalInteraction(completed);
+            }
+        }
+
+        private static List<Point3d> PickRoutePoints(Editor editor, string zoneName)
+        {
+            var points = new List<Point3d>();
+            while (true)
+            {
+                var options = new PromptPointOptions(
+                    points.Count == 0
+                        ? "\nУкажите первую точку трассы для " + zoneName + ":"
+                        : "\nСледующая точка трассы или Enter для завершения:");
+                options.AllowNone = points.Count > 0;
+                if (points.Count > 0)
+                {
+                    options.UseBasePoint = true;
+                    options.BasePoint = points[points.Count - 1];
+                }
+
+                var picked = editor.GetPoint(options);
+                if (picked.Status == PromptStatus.None && points.Count > 0)
+                    break;
+                if (picked.Status != PromptStatus.OK)
+                    return null;
+
+                points.Add(picked.Value);
+            }
+
+            return points;
+        }
+
+        private static void DrawBosMarker(
+            Transaction tr,
+            BlockTableRecord space,
+            BosUnitPlacement placement,
+            BosPlanResult plan)
+        {
+            var circle = new Circle(placement.BosPoint, Vector3d.ZAxis, 8)
+            {
+                Layer = "PT_BOS",
+                ColorIndex = 3
+            };
+            space.AppendEntity(circle);
+            tr.AddNewlyCreatedDBObject(circle, true);
+
+            var label = new DBText
+            {
+                Position = new Point3d(placement.BosPoint.X + 10, placement.BosPoint.Y + 4, placement.BosPoint.Z),
+                Height = 3,
+                TextString = string.Format("{0} №{1}", plan.BosModel.Name, placement.Unit.Number),
+                Layer = "PT_BOS_TEXT",
+                ColorIndex = 7
+            };
+            space.AppendEntity(label);
+            tr.AddNewlyCreatedDBObject(label, true);
+        }
+
+        private static void DrawCableRoute(
+            Transaction tr,
+            BlockTableRecord space,
+            Point3d bosPoint,
+            BosZoneRoute route)
+        {
+            var polyline = new Polyline(route.Points.Count + 1);
+            polyline.AddVertexAt(0, new Point2d(bosPoint.X, bosPoint.Y), 0, 0, 0);
+            for (var i = 0; i < route.Points.Count; i++)
+            {
+                var point = route.Points[i];
+                polyline.AddVertexAt(i + 1, new Point2d(point.X, point.Y), 0, 0, 0);
+            }
+
+            polyline.Layer = "PT_CABLE";
+            polyline.ColorIndex = 4;
+            space.AppendEntity(polyline);
+            tr.AddNewlyCreatedDBObject(polyline, true);
+
+            var endpoint = route.Points[route.Points.Count - 1];
+            var label = new DBText
+            {
+                Position = new Point3d(endpoint.X + 2, endpoint.Y + 2, endpoint.Z),
+                Height = 2.5,
+                TextString = route.Zone.Name,
+                Layer = "PT_BOS_TEXT",
+                ColorIndex = 7
+            };
+            space.AppendEntity(label);
+            tr.AddNewlyCreatedDBObject(label, true);
+        }
+
+        private static void EnsureLayer(Transaction tr, Database db, string name, short colorIndex)
+        {
+            var layers = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
+            if (layers.Has(name))
+                return;
+
+            layers.UpgradeOpen();
+            var layer = new LayerTableRecord
+            {
+                Name = name,
+                Color = Color.FromColorIndex(ColorMethod.ByAci, colorIndex)
+            };
+            layers.Add(layer);
+            tr.AddNewlyCreatedDBObject(layer, true);
+        }
+
+        private sealed class BosUnitPlacement
+        {
+            public BosUnitAssignment Unit { get; set; }
+            public Point3d BosPoint { get; set; }
+            public List<BosZoneRoute> Routes { get; } = new List<BosZoneRoute>();
+        }
+
+        private sealed class BosZoneRoute
+        {
+            public BosZoneInput Zone { get; set; }
+            public List<Point3d> Points { get; set; }
+        }
+    }
+}

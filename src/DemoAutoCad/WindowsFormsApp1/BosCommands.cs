@@ -106,7 +106,9 @@ namespace AutoCadPlugin.Commands
                 var previous = bosPoint;
                 foreach (var point in route.Points)
                 {
-                    total += previous.DistanceTo(point);
+                    var dx = point.X - previous.X;
+                    var dy = point.Y - previous.Y;
+                    total += Math.Sqrt(dx * dx + dy * dy);
                     previous = point;
                 }
             }

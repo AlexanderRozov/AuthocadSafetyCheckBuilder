@@ -25,7 +25,6 @@ namespace Pt.ui
                     DockEnabled = DockSides.Left | DockSides.Right
                 };
                 _palette.Add("Рабочая панель", _control);
-                _palette.StateChanged += OnStateChanged;
             }
 
             RefreshForActiveDocument();

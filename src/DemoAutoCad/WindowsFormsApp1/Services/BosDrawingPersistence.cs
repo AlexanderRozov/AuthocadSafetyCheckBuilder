@@ -19,9 +19,15 @@ namespace Pt.Services
             if (transaction == null) throw new ArgumentNullException(nameof(transaction));
             if (database == null) throw new ArgumentNullException(nameof(database));
             var data = Read(transaction, database) ?? new BosDrawingData();
-            data.Records = (records ?? Enumerable.Empty<BosDrawingRecord>())
+            var merged = (data.Records ?? new List<BosDrawingRecord>())
                 .Where(r => r != null && r.EntityHandle != 0)
-                .ToList();
+                .ToDictionary(r => r.EntityHandle, r => r);
+            foreach (var record in records ?? Enumerable.Empty<BosDrawingRecord>())
+            {
+                if (record != null && record.EntityHandle != 0)
+                    merged[record.EntityHandle] = record;
+            }
+            data.Records = merged.Values.OrderBy(r => r.BosNumber).ThenBy(r => r.RecordType).ToList();
 
             var json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(data);
             var nod = (DBDictionary)transaction.GetObject(database.NamedObjectsDictionaryId, OpenMode.ForWrite);

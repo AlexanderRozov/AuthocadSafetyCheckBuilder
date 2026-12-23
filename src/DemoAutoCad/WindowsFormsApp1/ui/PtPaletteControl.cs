@@ -24,6 +24,12 @@ namespace Pt.ui
         private readonly CheckBox _fire;
         private readonly CheckBox _du;
         private readonly TextBox _result;
+        private readonly ComboBox _detectorTable;
+        private readonly ListBox _detectorZones;
+        private readonly NumericUpDown _detectorRadius;
+        private readonly ComboBox _detectorDirection;
+        private readonly ComboBox _detectorHatch;
+        private readonly Label _detectorStepHint;
         private BosPlanResult _lastPlan;
 
         public PtPaletteControl()
@@ -108,8 +114,8 @@ namespace Pt.ui
             bos.Controls.Add(actions, 0, 7);
 
             tabs.TabPages.Add(CreateInfoPage("Размещение объектов", "Создание таблицы и импорт легенды выполняются в контексте чертежа.", new[] { "PTPICKNEWTABLE", "PTPICKLEGENDTABLE" }));
-            tabs.TabPages.Add(CreateInfoPage("Извещатели", "Перенос настройки зон, выбора таблицы и параметров расстановки из прежнего интерфейса ещё не завершён.", new string[0]));
-            tabs.TabPages.Add(CreateInfoPage("Шаблоны", "Перенос управления библиотекой шаблонов из прежнего интерфейса ещё не завершён.", new string[0]));
+            tabs.TabPages.Add(CreateDetectorPage());
+            tabs.TabPages.Add(CreateTemplatePage());
 
             _statusLabel = new Label { AutoSize = true, Dock = DockStyle.Fill, Text = "Готово.", Padding = new Padding(0, 8, 0, 0) };
             root.Controls.Add(_statusLabel, 0, 2);
@@ -175,6 +181,155 @@ namespace Pt.ui
         private static NumericUpDown Number(int min, int max, int value) => new NumericUpDown { Minimum = min, Maximum = max, Value = value, Width = 62 };
         private static NumericUpDown Money() => new NumericUpDown { Minimum = 0, Maximum = 100000000, DecimalPlaces = 2, Increment = 1, Width = 90, ThousandsSeparator = true };
 
+        private TabPage CreateDetectorPage()
+        {
+            var page = new TabPage("Извещатели");
+            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7, Padding = new Padding(8), AutoScroll = true };
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            page.Controls.Add(root);
+
+            var tableRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            tableRow.Controls.Add(new Label { Text = "Таблица:", AutoSize = true, Margin = new Padding(3, 7, 3, 3) });
+            _detectorTable = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
+            _detectorTable.Format += (s, e) => { if (e.ListItem is PtTableSession t) e.Value = t.Name; };
+            _detectorTable.SelectedIndexChanged += (s, e) => RefreshDetectorZones();
+            tableRow.Controls.Add(_detectorTable);
+            var refresh = new Button { Text = "Обновить", AutoSize = true };
+            refresh.Click += (s, e) => RefreshDetectorTables();
+            tableRow.Controls.Add(refresh);
+            root.Controls.Add(tableRow, 0, 0);
+
+            var radiusRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+            radiusRow.Controls.Add(new Label { Text = "Радиус, м:", AutoSize = true, Margin = new Padding(3, 7, 3, 3) });
+            _detectorRadius = new NumericUpDown { Minimum = 0.01m, Maximum = 100000m, DecimalPlaces = 2, Increment = 0.1m, Value = (decimal)PtLayoutConstants.DefaultDetectorRadius, Width = 90 };
+            _detectorRadius.ValueChanged += (s, e) => UpdateDetectorStepHint();
+            radiusRow.Controls.Add(_detectorRadius);
+            _detectorStepHint = new Label { AutoSize = true, Margin = new Padding(8, 7, 3, 3) };
+            radiusRow.Controls.Add(_detectorStepHint);
+            root.Controls.Add(radiusRow, 0, 1);
+
+            var directionRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+            directionRow.Controls.Add(new Label { Text = "Направление:", AutoSize = true, Margin = new Padding(3, 7, 3, 3) });
+            _detectorDirection = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
+            _detectorDirection.Items.Add(new DirectionItem("Авто", DetectorGridDirection.Auto));
+            _detectorDirection.Items.Add(new DirectionItem("Горизонтальные ряды", DetectorGridDirection.HorizontalRows));
+            _detectorDirection.Items.Add(new DirectionItem("Вертикальные столбцы", DetectorGridDirection.VerticalColumns));
+            _detectorDirection.SelectedIndex = 0;
+            directionRow.Controls.Add(_detectorDirection);
+            root.Controls.Add(directionRow, 0, 2);
+
+            var hatchRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+            hatchRow.Controls.Add(new Label { Text = "Штриховка:", AutoSize = true, Margin = new Padding(3, 7, 3, 3) });
+            _detectorHatch = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
+            _detectorHatch.Items.AddRange(new object[] { "ANSI31", "SOLID", "ANSI32", "ANSI37", "AR-SAND" });
+            _detectorHatch.SelectedItem = "SOLID";
+            hatchRow.Controls.Add(_detectorHatch);
+            root.Controls.Add(hatchRow, 0, 3);
+
+            _detectorZones = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false };
+            _detectorZones.Format += (s, e) =>
+            {
+                if (e.ListItem is PtDetectorZone z)
+                    e.Value = string.Format(CultureInfo.CurrentCulture, "{0} — {1} извещателей; {2}", z.Name, z.DetectorObjectIds.Count, z.HatchPattern);
+            };
+            _detectorZones.SelectedIndexChanged += (s, e) =>
+            {
+                var zone = _detectorZones.SelectedItem as PtDetectorZone;
+                if (zone != null && !string.IsNullOrWhiteSpace(zone.HatchPattern))
+                    _detectorHatch.SelectedItem = zone.HatchPattern;
+            };
+            root.Controls.Add(_detectorZones, 0, 4);
+
+            var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            var place = new Button { Text = "Расставить в области", AutoSize = true };
+            place.Click += (s, e) => BeginDetectorPlacement();
+            actions.Controls.Add(place);
+            var applyHatch = new Button { Text = "Применить штриховку", AutoSize = true };
+            applyHatch.Click += (s, e) => ApplyDetectorHatch();
+            actions.Controls.Add(applyHatch);
+            var delete = new Button { Text = "Удалить зону", AutoSize = true };
+            delete.Click += (s, e) => DeleteDetectorZone();
+            actions.Controls.Add(delete);
+            root.Controls.Add(actions, 0, 5);
+            var hint = new Label { AutoSize = true, Text = "Шаг сетки: R × √2. Операции с чертежом выполняются командами AutoCAD." };
+            root.Controls.Add(hint, 0, 6);
+            RefreshDetectorTables();
+            UpdateDetectorStepHint();
+            return page;
+        }
+
+        private TabPage CreateTemplatePage()
+        {
+            return CreateInfoPage("Шаблоны",
+                "Создание шаблона из выбранных объектов и импорт легенды уже доступны через команды AutoCAD. Управление библиотекой, импорт CSV/DWG и удаление шаблонов будут перенесены следующим этапом.",
+                new[] { "PTPICKPRECREATE", "PTPICKLEGENDTABLE" });
+        }
+
+        private void RefreshDetectorTables()
+        {
+            if (_detectorTable == null) return;
+            var selectedId = (_detectorTable.SelectedItem as PtTableSession)?.Id;
+            var tables = PtTableRepository.All.ToList();
+            _detectorTable.DataSource = null;
+            _detectorTable.DataSource = tables;
+            if (selectedId.HasValue)
+                _detectorTable.SelectedItem = tables.FirstOrDefault(t => t.Id == selectedId.Value);
+            if (_detectorTable.SelectedIndex < 0 && tables.Count > 0)
+                _detectorTable.SelectedIndex = 0;
+            RefreshDetectorZones();
+        }
+
+        private void RefreshDetectorZones()
+        {
+            if (_detectorZones == null) return;
+            var table = _detectorTable.SelectedItem as PtTableSession;
+            _detectorZones.DataSource = table == null ? null : PtDetectorZoneRepository.GetByTable(table.Id).ToList();
+        }
+
+        private void UpdateDetectorStepHint()
+        {
+            if (_detectorStepHint != null)
+                _detectorStepHint.Text = string.Format(CultureInfo.CurrentCulture, "Шаг ≈ {0:N2} м", (double)_detectorRadius.Value * Math.Sqrt(2));
+        }
+
+        private void BeginDetectorPlacement()
+        {
+            var table = _detectorTable.SelectedItem as PtTableSession;
+            if (table == null) { MessageBox.Show("Сначала создайте или выберите таблицу.", "Извещатели", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            var direction = (_detectorDirection.SelectedItem as DirectionItem)?.Value ?? DetectorGridDirection.Auto;
+            PtInteractionSession.BeginPlaceDetectors(table.Id, (double)_detectorRadius.Value, direction, _detectorHatch.SelectedItem as string ?? "ANSI31");
+            RunCommand("PTPICKDETECTOR");
+        }
+
+        private void ApplyDetectorHatch()
+        {
+            var zone = _detectorZones.SelectedItem as PtDetectorZone;
+            if (zone == null) { MessageBox.Show("Выберите зону.", "Извещатели", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            PtPaletteHost.Notify("Для изменения штриховки требуется отдельная команда AutoCAD; она будет подключена следующим этапом.");
+        }
+
+        private void DeleteDetectorZone()
+        {
+            var zone = _detectorZones.SelectedItem as PtDetectorZone;
+            if (zone == null) { MessageBox.Show("Выберите зону.", "Извещатели", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (MessageBox.Show("Удалить зону «" + zone.Name + "» и все её извещатели?", "Извещатели", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            PtPaletteHost.Notify("Удаление зоны будет подключено через команду AutoCAD следующим этапом.");
+        }
+
+        private sealed class DirectionItem
+        {
+            public string Name { get; }
+            public DetectorGridDirection Value { get; }
+            public DirectionItem(string name, DetectorGridDirection value) { Name = name; Value = value; }
+            public override string ToString() => Name;
+        }
+
         private TabPage CreateInfoPage(string heading, string description, string[] commands)
         {
             var page = new TabPage(heading);
@@ -204,6 +359,14 @@ namespace Pt.ui
                 PtInteractionSession.BeginCreateTable();
             else if (command == "PTPICKLEGENDTABLE")
                 PtInteractionSession.BeginImportLegendTable();
+            else if (command == "PTPICKDETECTOR" || command == "PTPICKPRECREATE")
+            {
+                if (PtInteractionSession.Type == PtInteractionSession.InteractionType.None)
+                {
+                    SetStatus("Сначала задайте параметры операции.");
+                    return;
+                }
+            }
             else
             {
                 SetStatus("Для команды " + command + " ещё не перенесены параметры интерфейса.");

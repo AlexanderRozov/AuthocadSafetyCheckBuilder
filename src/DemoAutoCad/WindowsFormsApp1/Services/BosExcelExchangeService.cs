@@ -238,7 +238,10 @@ namespace Pt.Services
                     var zoneName = ReadText(zonesSheet, row, zoneHeader, "Зона");
                     if (string.IsNullOrWhiteSpace(zoneName))
                         throw RowError(ZonesSheet, row, "Не указано имя зоны.");
-                    var zoneChannels = zoneChannels;
+                    var zoneChannels = ReadOptionalInt(zonesSheet, row, zoneHeader, "Каналов");
+                    if (zoneChannels < 0)
+                        throw RowError(ZonesSheet, row, "Количество каналов не может быть отрицательным.");
+                    if (zoneChannels == 0) zoneChannels = 1;
                     unit.Zones.Add(new BosExcelZone
                     {
                         Name = zoneName,
@@ -248,7 +251,7 @@ namespace Pt.Services
                         ZoneLengthMeters = zoneLength,
                         LeadLengthMeters = leadLength,
                         CalculatedLengthMeters = ReadOptionalDouble(zonesSheet, row, zoneHeader, "Расчётная длина, м"),
-                        Channels = Math.Max(1, ReadOptionalInt(zonesSheet, row, zoneHeader, "Каналов"))
+                        Channels = zoneChannels
                     });
                 }
 

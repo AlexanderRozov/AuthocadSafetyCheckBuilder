@@ -62,6 +62,7 @@ namespace Pt.ui
             bos.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             bos.RowStyles.Add(new RowStyle(SizeType.Percent, 55));
             bos.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            bos.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             bosTab.Controls.Add(bos);
             tabs.TabPages.Add(bosTab);
 

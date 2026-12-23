@@ -314,6 +314,9 @@ namespace Pt.ui
             var importLegend = new Button { Text = "Импорт из таблицы легенды", AutoSize = true };
             importLegend.Click += (s, e) => RunCommand("PTPICKLEGENDTABLE");
             actions.Controls.Add(importLegend);
+            var delete = new Button { Text = "Удалить выбранный шаблон", AutoSize = true };
+            delete.Click += (s, e) => DeleteSelectedTemplate();
+            actions.Controls.Add(delete);
             var refresh = new Button { Text = "Обновить список", AutoSize = true };
             refresh.Click += (s, e) => RefreshTemplates();
             actions.Controls.Add(refresh);
@@ -321,6 +324,23 @@ namespace Pt.ui
             root.Controls.Add(new Label { AutoSize = true, Text = "Импорт CSV/DWG и удаление шаблонов требуют отдельного безопасного сценария в контексте документа." }, 0, 4);
             RefreshTemplates();
             return page;
+        }
+
+        private void DeleteSelectedTemplate()
+        {
+            var template = _templatesList.SelectedItem as PrecreatedTemplate;
+            if (template == null)
+            {
+                MessageBox.Show("Выберите шаблон в списке.", "Шаблоны", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (MessageBox.Show(
+                "Удалить шаблон «" + template.DisplayLabel + "» из библиотеки? Определение блока останется в чертеже.",
+                "Шаблоны", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            RunCommandWithArguments("PTDELETETEMPLATE", template.Id);
         }
 
         private void RefreshTemplates()

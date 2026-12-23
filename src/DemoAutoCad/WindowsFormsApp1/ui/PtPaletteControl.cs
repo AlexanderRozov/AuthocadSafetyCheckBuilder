@@ -374,7 +374,9 @@ namespace Pt.ui
         {
             var zone = _detectorZones.SelectedItem as PtDetectorZone;
             if (zone == null) { MessageBox.Show("Выберите зону.", "Извещатели", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
-            PtPaletteHost.Notify("Для изменения штриховки требуется отдельная команда AutoCAD; она будет подключена следующим этапом.");
+            var pattern = _detectorHatch.SelectedItem as string;
+            if (string.IsNullOrWhiteSpace(pattern)) { MessageBox.Show("Выберите шаблон штриховки.", "Извещатели", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            RunCommandWithArguments("PTSETHATCH", zone.Id.ToString("D") + " " + pattern);
         }
 
         private void DeleteDetectorZone()
@@ -382,7 +384,7 @@ namespace Pt.ui
             var zone = _detectorZones.SelectedItem as PtDetectorZone;
             if (zone == null) { MessageBox.Show("Выберите зону.", "Извещатели", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             if (MessageBox.Show("Удалить зону «" + zone.Name + "» и все её извещатели?", "Извещатели", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-            PtPaletteHost.Notify("Удаление зоны будет подключено через команду AutoCAD следующим этапом.");
+            RunCommandWithArguments("PTDELETEDETECTORZONE", zone.Id.ToString("D"));
         }
 
         private sealed class DirectionItem
@@ -406,6 +408,14 @@ namespace Pt.ui
             }
             page.Controls.Add(panel);
             return page;
+        }
+
+        private void RunCommandWithArguments(string command, string arguments)
+        {
+            var doc = Autodesk.AutoCAD.ApplicationServices.Application.DocumentManager.MdiActiveDocument;
+            if (doc == null) { SetStatus("Нет активного чертежа."); return; }
+            doc.SendStringToExecute(command + " " + arguments + " ", true, false, false);
+            SetStatus("Команда передана AutoCAD: " + command);
         }
 
         private void RunCommand(string command)

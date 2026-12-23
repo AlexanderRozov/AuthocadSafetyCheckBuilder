@@ -12,7 +12,7 @@ using Pt.Services;
 
 namespace AutoCadPlugin.Commands
 {
-    public sealed class BosCommands
+    public sealed partial class BosCommands
     {
         [CommandMethod("PTBOSREPORT", CommandFlags.Modal)]
         public void ReportBosData()
@@ -26,17 +26,22 @@ namespace AutoCadPlugin.Commands
                 {
                     var data = BosDrawingPersistence.Load(tr, doc.Database);
                     var records = data.Records ?? new List<BosDrawingRecord>();
+
                     editor.WriteMessage("\\n--- Ведомость БОС и кабельных трасс ---");
+
                     foreach (var bos in records.Where(r => r.RecordType == "BOS").OrderBy(r => r.BosNumber))
                         editor.WriteMessage(string.Format(
                             "\\nБОС №{0} ({1}): каналов {2}, расчётная длина {3:N2} м, фактическая длина {4:N2} м.",
                             bos.BosNumber, bos.BosModel, bos.Channels, bos.PlannedCableLengthMeters, bos.ActualCableLengthMeters));
+
                     foreach (var route in records.Where(r => r.RecordType == "CABLE_ROUTE").OrderBy(r => r.BosNumber).ThenBy(r => r.ZoneName))
                         editor.WriteMessage(string.Format(
                             "\\n  Трасса БОС №{0} → {1}: фактическая длина {2:N2} м.",
                             route.BosNumber, route.ZoneName, route.ActualCableLengthMeters));
+
                     if (records.Count == 0)
                         editor.WriteMessage("\\nВ текущем чертеже нет сохранённых данных БОС.");
+
                     tr.Commit();
                 }
             }
@@ -98,6 +103,7 @@ namespace AutoCadPlugin.Commands
                 {
                     var space = (BlockTableRecord)tr.GetObject(
                         doc.Database.CurrentSpaceId, OpenMode.ForWrite);
+
                     EnsureLayer(tr, doc.Database, "PT_BOS", 3);
                     EnsureLayer(tr, doc.Database, "PT_CABLE", 4);
                     EnsureLayer(tr, doc.Database, "PT_BOS_TEXT", 7);
@@ -292,20 +298,6 @@ namespace AutoCadPlugin.Commands
             };
             layers.Add(layer);
             tr.AddNewlyCreatedDBObject(layer, true);
-        }
-
-        private sealed class BosUnitPlacement
-        {
-            public BosUnitAssignment Unit { get; set; }
-            public Point3d BosPoint { get; set; }
-            public double ActualCableLengthMeters { get; set; }
-            public List<BosZoneRoute> Routes { get; } = new List<BosZoneRoute>();
-        }
-
-        private sealed class BosZoneRoute
-        {
-            public BosZoneInput Zone { get; set; }
-            public List<Point3d> Points { get; set; }
         }
     }
 }

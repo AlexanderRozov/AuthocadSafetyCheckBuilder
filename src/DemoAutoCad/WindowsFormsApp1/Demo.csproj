@@ -47,10 +47,8 @@
   </PropertyGroup>
 
   <Target Name="ValidateAutoCadInstall" BeforeTargets="ResolveAssemblyReferences">
-    <Error Condition="'$(AutoCadVersion)' == ''"
-           Text="Unknown configuration '$(Configuration)'. Use Debug-2022, Release-2022, Debug-2023, or Release-2023." />
-    <Error Condition="!Exists('$(AutoCadDir)\accoremgd.dll')"
-           Text="AutoCAD $(AutoCadVersion) not found at $(AutoCadDir)" />
+    <Error Condition="'$(AutoCadVersion)' == ''" Text="Unknown configuration '$(Configuration)'. Use Debug-2022, Release-2022, Debug-2023, or Release-2023." />
+    <Error Condition="!Exists('$(AutoCadDir)\accoremgd.dll')" Text="AutoCAD $(AutoCadVersion) not found at $(AutoCadDir)" />
   </Target>
 
   <ItemGroup>
@@ -77,6 +75,7 @@
       <HintPath>$(AutoCadDir)\acmgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="PresentationCore" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Web" />
     <Reference Include="System.Web.Extensions" />

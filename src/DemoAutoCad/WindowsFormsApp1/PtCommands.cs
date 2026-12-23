@@ -281,6 +281,8 @@ namespace AutoCadPlugin.Commands
             NotifyInteractionFinished(true, refreshTemplates: true);
         }
 
+        internal static void CompleteExternalInteraction(bool success) => NotifyInteractionFinished(success);
+
         private static void HidePluginWindow()
         {
             if (_window == null)

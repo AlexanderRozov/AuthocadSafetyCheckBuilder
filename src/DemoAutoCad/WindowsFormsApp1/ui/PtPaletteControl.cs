@@ -30,6 +30,8 @@ namespace Pt.ui
         private readonly ComboBox _detectorDirection;
         private readonly ComboBox _detectorHatch;
         private readonly Label _detectorStepHint;
+        private readonly ListBox _templatesList;
+        private readonly TextBox _templateName;
         private BosPlanResult _lastPlan;
 
         public PtPaletteControl()
@@ -122,7 +124,12 @@ namespace Pt.ui
             GenerateZones();
         }
 
-        public void RefreshDocument(string name) => _documentLabel.Text = string.IsNullOrWhiteSpace(name) ? "Активный чертёж не выбран" : "Чертёж: " + name;
+        public void RefreshDocument(string name)
+        {
+            _documentLabel.Text = string.IsNullOrWhiteSpace(name) ? "Активный чертёж не выбран" : "Чертёж: " + name;
+            RefreshDetectorTables();
+            RefreshTemplates();
+        }
         public void SetStatus(string message) => _statusLabel.Text = message ?? string.Empty;
 
         private void GenerateZones()
@@ -266,9 +273,65 @@ namespace Pt.ui
 
         private TabPage CreateTemplatePage()
         {
-            return CreateInfoPage("Шаблоны",
-                "Создание шаблона из выбранных объектов и импорт легенды уже доступны через команды AutoCAD. Управление библиотекой, импорт CSV/DWG и удаление шаблонов будут перенесены следующим этапом.",
-                new[] { "PTPICKPRECREATE", "PTPICKLEGENDTABLE" });
+            var page = new TabPage("Шаблоны");
+            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(8), AutoScroll = true };
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            page.Controls.Add(root);
+
+            root.Controls.Add(new Label { AutoSize = true, Text = "Библиотека шаблонов текущего чертежа" }, 0, 0);
+            var nameRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            _templateName = new TextBox { Width = 210 };
+            _templateName.Text = "Новый шаблон";
+            nameRow.Controls.Add(_templateName);
+            var create = new Button { Text = "Создать из выбранных объектов", AutoSize = true };
+            create.Click += (s, e) =>
+            {
+                var name = _templateName.Text.Trim();
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    MessageBox.Show("Введите имя шаблона.", "Шаблоны", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                PtInteractionSession.BeginCreatePrecreatedTemplate(name);
+                RunCommand("PTPICKPRECREATE");
+            };
+            nameRow.Controls.Add(create);
+            root.Controls.Add(nameRow, 0, 1);
+
+            _templatesList = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false };
+            _templatesList.Format += (s, e) =>
+            {
+                if (e.ListItem is PrecreatedTemplate t)
+                    e.Value = t.DisplayLabel + " [" + t.BlockName + "]";
+            };
+            root.Controls.Add(_templatesList, 0, 2);
+
+            var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+            var importLegend = new Button { Text = "Импорт из таблицы легенды", AutoSize = true };
+            importLegend.Click += (s, e) => RunCommand("PTPICKLEGENDTABLE");
+            actions.Controls.Add(importLegend);
+            var refresh = new Button { Text = "Обновить список", AutoSize = true };
+            refresh.Click += (s, e) => RefreshTemplates();
+            actions.Controls.Add(refresh);
+            root.Controls.Add(actions, 0, 3);
+            root.Controls.Add(new Label { AutoSize = true, Text = "Импорт CSV/DWG и удаление шаблонов требуют отдельного безопасного сценария в контексте документа." }, 0, 4);
+            RefreshTemplates();
+            return page;
+        }
+
+        private void RefreshTemplates()
+        {
+            if (_templatesList == null) return;
+            var selectedId = (_templatesList.SelectedItem as PrecreatedTemplate)?.Id;
+            var templates = PrecreatedTemplateRepository.All.ToList();
+            _templatesList.DataSource = null;
+            _templatesList.DataSource = templates;
+            if (!string.IsNullOrEmpty(selectedId))
+                _templatesList.SelectedItem = templates.FirstOrDefault(t => t.Id == selectedId);
         }
 
         private void RefreshDetectorTables()

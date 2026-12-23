@@ -4,6 +4,7 @@ using Pt.Services;
 using Pt.Services.Infrastructure;
 using Pt.ui;
 using System;
+using System.Linq;
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
 
 namespace AutoCadPlugin.Commands

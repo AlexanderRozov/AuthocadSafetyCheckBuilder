@@ -139,12 +139,14 @@ namespace Pt.ui
                     CableCostPerMeter = (double)_cableRate.Value, BosUnitCost = (double)_bosRate.Value, ArUnitCost = (double)_arRate.Value
                 };
                 _lastPlan = BosPlanningService.Calculate(request);
+                var costsEntered = request.CableCostPerMeter > 0 || request.BosUnitCost > 0 || request.ArUnitCost > 0;
                 _result.Text = string.Format(CultureInfo.CurrentCulture,
-                    "Алгоритм: {0}\r\nАктивных зон: {1}; каналов всего: {2}\r\nДлина без коэффициента: {3:N2} м; расчётная длина: {4:N2} м\r\nБОС: {5} × {6}\r\nАР: {7} × {8}\r\nСтоимость: {9:N2}\r\n\r\n{10}",
+                    "Алгоритм: {0}\r\nАктивных зон: {1}; каналов всего: {2}\r\nДлина без коэффициента: {3:N2} м; расчётная длина: {4:N2} м\r\nБОС: {5} × {6}\r\nАР: {7} × {8}\r\nСтоимость: {9}\r\n\r\n{10}",
                     _lastPlan.Algorithm, _lastPlan.ActiveZoneCount, _lastPlan.TotalChannels,
                     _lastPlan.BaseCableLengthMeters, _lastPlan.CalculatedCableLengthMeters,
                     _lastPlan.BosCount, _lastPlan.BosModel.Name, _lastPlan.ArCount, _lastPlan.ArModule.Name,
-                    _lastPlan.TotalCost, string.Join("\r\n", _lastPlan.Assignments.Select(a =>
+                    costsEntered ? _lastPlan.TotalCost.ToString("N2", CultureInfo.CurrentCulture) : "не рассчитана — задайте ставки",
+                    string.Join("\r\n", _lastPlan.Assignments.Select(a =>
                         string.Format("БОС {0}: {1} каналов, {2:N2} м; {3}", a.Number, a.UsedChannels, a.CableLengthMeters,
                             string.Join(", ", a.Zones.Select(z => z.Name)))));
                 SetStatus("Расчёт выполнен. Перед применением проверьте исходные коэффициенты и характеристики оборудования.");

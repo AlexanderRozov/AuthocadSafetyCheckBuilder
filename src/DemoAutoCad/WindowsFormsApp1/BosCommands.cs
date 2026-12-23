@@ -126,7 +126,7 @@ namespace AutoCadPlugin.Commands
                                 BosModel = plan.BosModel.Name,
                                 BosNumber = placement.Unit.Number,
                                 ZoneName = route.Zone.Name,
-                                PlannedCableLengthMeters = (route.Zone.ZoneLengthMeters + route.Zone.LeadLengthMeters),
+                                PlannedCableLengthMeters = (route.Zone.ZoneLengthMeters + route.Zone.LeadLengthMeters) * (plan.Algorithm == "С" ? 2.0 : 1.0),
                                 ActualCableLengthMeters = CalculateActualCableLength(doc.Database, placement.BosPoint,
                                     new List<BosZoneRoute> { route }),
                                 EntityHandle = routeId.Handle.Value

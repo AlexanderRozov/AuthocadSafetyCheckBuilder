@@ -5,6 +5,7 @@ using Pt.ui;
 
 [assembly: ExtensionApplication(typeof(AutoCadPlugin.PluginEntry))]
 [assembly: CommandClass(typeof(AutoCadPlugin.Commands.PtCommands))]
+[assembly: CommandClass(typeof(AutoCadPlugin.Commands.BosCommands))]
 
 namespace AutoCadPlugin
 {
@@ -48,6 +49,7 @@ namespace AutoCadPlugin
                 return;
 
             PtDocumentRegistry.EnsureLoaded(e.Document);
+            PtPaletteHost.RefreshForActiveDocument();
         }
 
         private static void OnDocumentToBeDestroyed(object sender, DocumentCollectionEventArgs e)

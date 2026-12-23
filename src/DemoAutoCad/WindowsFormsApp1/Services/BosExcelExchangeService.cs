@@ -46,6 +46,22 @@ namespace Pt.Services
         private const string ZonesSheet = "Зоны";
         private const string SettingsSheet = "Параметры";
 
+        public static BosExcelDocument CreateTemplate()
+        {
+            var document = new BosExcelDocument { Algorithm = string.Empty, ServiceChannels = 0, ArModule = string.Empty };
+            var unit = new BosExcelUnit { Number = 1, Model = string.Empty, Channels = 0 };
+            unit.Zones.Add(new BosExcelZone
+            {
+                Name = "ЗКСПС 1",
+                IsActive = true,
+                ZoneLengthMeters = 0,
+                LeadLengthMeters = 0,
+                Channels = 1
+            });
+            document.Units.Add(unit);
+            return document;
+        }
+
         public static BosExcelDocument FromPlan(BosPlanResult plan)
         {
             if (plan == null) throw new ArgumentNullException(nameof(plan));
@@ -180,7 +196,8 @@ namespace Pt.Services
                 var units = new Dictionary<int, BosExcelUnit>();
                 var bosHeader = HeaderMap(bosSheet);
                 RequireHeaders(bosHeader, "Номер БОС", "Модель БОС");
-                for (var row = 2; row <= bosSheet.LastRowUsed().RowNumber(); row++)
+                var lastBosRow = bosSheet.LastRowUsed();
+                for (var row = 2; lastBosRow != null && row <= lastBosRow.RowNumber(); row++)
                 {
                     if (bosSheet.Row(row).IsEmpty()) continue;
                     var number = ReadInt(bosSheet, row, bosHeader, "Номер БОС");
@@ -200,7 +217,8 @@ namespace Pt.Services
 
                 var zoneHeader = HeaderMap(zonesSheet);
                 RequireHeaders(zoneHeader, "Номер БОС", "Зона", "Длина зоны, м", "Подвод, м");
-                for (var row = 2; row <= zonesSheet.LastRowUsed().RowNumber(); row++)
+                var lastZoneRow = zonesSheet.LastRowUsed();
+                for (var row = 2; lastZoneRow != null && row <= lastZoneRow.RowNumber(); row++)
                 {
                     if (zonesSheet.Row(row).IsEmpty()) continue;
                     var number = ReadInt(zonesSheet, row, zoneHeader, "Номер БОС");
@@ -252,9 +270,10 @@ namespace Pt.Services
 
         private static string ReadSetting(IXLWorksheet sheet, string name)
         {
-            for (var row = 2; row <= sheet.LastRowUsed().RowNumber(); row++)
+            var lastRow = sheet.LastRowUsed();
+            for (var row = 2; lastRow != null && row <= lastRow.RowNumber(); row++)
                 if (string.Equals(sheet.Cell(row, 1).GetString().Trim(), name, StringComparison.OrdinalIgnoreCase))
-                    return sheet.Cell(row, 2).GetValue<string>();
+                    return sheet.Cell(row, 2).GetString();
             return string.Empty;
         }
 

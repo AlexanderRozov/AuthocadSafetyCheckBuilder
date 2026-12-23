@@ -4,7 +4,6 @@ using Pt.Services;
 using Pt.Services.Infrastructure;
 using Pt.ui;
 using System;
-using System.Windows;
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
 
 namespace AutoCadPlugin.Commands
@@ -13,7 +12,6 @@ namespace AutoCadPlugin.Commands
     {
         private static readonly Pt.Abstractions.ILayoutManager Layout = PtServiceRegistry.LayoutManager;
 
-        private static PtMainWindow _window;
 
         [CommandMethod("PLACEPT")]
         public void PlacePt()
@@ -285,28 +283,14 @@ namespace AutoCadPlugin.Commands
 
         private static void HidePluginWindow()
         {
-            if (_window == null)
-                return;
-
-            void Hide()
-            {
-                if (_window.Visibility == Visibility.Visible)
-                    _window.Hide();
-            }
-
-            if (_window.Dispatcher.CheckAccess())
-                Hide();
-            else
-                _window.Dispatcher.Invoke(Hide);
+            // PaletteSet remains available while the user interacts with the drawing.
+            PtPaletteHost.Notify("Ожидание выбора объектов в чертеже...");
         }
 
         private static void NotifyInteractionFinished(bool success, bool refreshTemplates = false)
         {
-            if (_window == null)
-                return;
-
-            _window.Dispatcher.Invoke(new Action(() =>
-                _window.AfterDrawingInteraction(success, refreshTemplates)));
+            PtPaletteHost.Notify(success ? "Операция завершена." : "Операция отменена или завершилась ошибкой.");
+            PtPaletteHost.RefreshForActiveDocument();
         }
 
         private static void ShowMainWindowNow()
@@ -316,17 +300,7 @@ namespace AutoCadPlugin.Commands
                 return;
 
             PtDocumentRegistry.EnsureLoaded(doc);
-
-            if (_window == null)
-            {
-                _window = new PtMainWindow();
-                AcApp.ShowModelessWindow(_window);
-            }
-            else
-            {
-                _window.ReloadFromDocument();
-                _window.Show();
-            }
+            PtPaletteHost.Show();
         }
     }
 }

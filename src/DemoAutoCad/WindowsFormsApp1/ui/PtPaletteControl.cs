@@ -123,8 +123,11 @@ namespace Pt.ui
             importExcel.Click += (s, e) => ImportBosExcel();
             var exportExcel = new Button { Text = "Экспорт Excel", AutoSize = true };
             exportExcel.Click += (s, e) => ExportBosExcel();
+            var templateExcel = new Button { Text = "Шаблон Excel", AutoSize = true };
+            templateExcel.Click += (s, e) => ExportBosTemplate();
             excelActions.Controls.Add(importExcel);
             excelActions.Controls.Add(exportExcel);
+            excelActions.Controls.Add(templateExcel);
             bos.Controls.Add(excelActions, 0, 8);
 
             tabs.TabPages.Add(CreateInfoPage("Размещение объектов", "Создание таблицы и импорт легенды выполняются в контексте чертежа.", new[] { "PTPICKNEWTABLE", "PTPICKLEGENDTABLE" }));
@@ -181,6 +184,32 @@ namespace Pt.ui
             {
                 _lastPlan = null;
                 MessageBox.Show(ex.Message, "Расчёт БОС", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void ExportBosTemplate()
+        {
+            using (var dialog = new SaveFileDialog
+            {
+                Filter = "Книга Excel (*.xlsx)|*.xlsx",
+                DefaultExt = "xlsx",
+                AddExtension = true,
+                FileName = "Шаблон_входных_данных_БОС.xlsx",
+                Title = "Создать шаблон входных данных БОС"
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    BosExcelExchangeService.Export(dialog.FileName, BosExcelExchangeService.CreateTemplate());
+                    SetStatus("Шаблон Excel сохранён: " + dialog.FileName);
+                    MessageBox.Show("Шаблон создан. Заполните модели БОС и зоны на листах «БОС» и «Зоны», затем импортируйте файл.",
+                        "Шаблон Excel", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(ex.Message, "Шаблон Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
             }
         }
 

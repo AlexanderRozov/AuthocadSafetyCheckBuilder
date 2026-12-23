@@ -53,6 +53,12 @@ namespace AutoCadPlugin.Commands
                         placement.Routes.Add(new BosZoneRoute { Zone = zone, Points = points });
                     }
 
+                    placement.ActualCableLengthMeters = CalculateActualCableLength(placement.BosPoint, placement.Routes);
+                    if (placement.ActualCableLengthMeters > plan.BosModel.MaxCableLengthMeters)
+                        throw new InvalidOperationException(string.Format(
+                            "Фактическая длина трасс для БОС №{0} составляет {1:N2} м и превышает лимит модели {2:N2} м.",
+                            unit.Number, placement.ActualCableLengthMeters, plan.BosModel.MaxCableLengthMeters));
+
                     placements.Add(placement);
                 }
 
@@ -75,9 +81,10 @@ namespace AutoCadPlugin.Commands
                 }
 
                 var routeCount = placements.Sum(p => p.Routes.Count);
+                var actualCableLength = placements.Sum(p => p.ActualCableLengthMeters);
                 editor.WriteMessage(string.Format(
-                    "\nРазмещено БОС: {0}; проложено кабельных трасс: {1}.",
-                    placements.Count, routeCount));
+                    "\nРазмещено БОС: {0}; проложено кабельных трасс: {1}; фактическая длина трасс: {2:N2} м.",
+                    placements.Count, routeCount, actualCableLength));
                 editor.Regen();
                 completed = true;
             }
@@ -89,6 +96,21 @@ namespace AutoCadPlugin.Commands
             {
                 PtCommands.CompleteExternalInteraction(completed);
             }
+        }
+
+        private static double CalculateActualCableLength(Point3d bosPoint, System.Collections.Generic.IList<BosZoneRoute> routes)
+        {
+            var total = 0.0;
+            foreach (var route in routes)
+            {
+                var previous = bosPoint;
+                foreach (var point in route.Points)
+                {
+                    total += previous.DistanceTo(point);
+                    previous = point;
+                }
+            }
+            return total;
         }
 
         private static List<Point3d> PickRoutePoints(Editor editor, string zoneName)
@@ -197,6 +219,7 @@ namespace AutoCadPlugin.Commands
         {
             public BosUnitAssignment Unit { get; set; }
             public Point3d BosPoint { get; set; }
+            public double ActualCableLengthMeters { get; set; }
             public List<BosZoneRoute> Routes { get; } = new List<BosZoneRoute>();
         }
 

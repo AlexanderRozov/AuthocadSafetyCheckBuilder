@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
-    <UseWPF>true</UseWPF>
+    <UseWPF>false</UseWPF>
     <OutputType>Library</OutputType>
     <RootNamespace>Demo</RootNamespace>
     <AssemblyName>Demo</AssemblyName>
@@ -76,6 +76,13 @@
     <Reference Include="System.Web" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <!-- WPF shell retired: AutoCAD UI is hosted by PaletteSet + WinForms. -->
+  <ItemGroup>
+    <Compile Remove="ui\\PtMainWindow*.cs" />
+    <Page Remove="ui\\PtMainWindow.xaml" />
+    <None Remove="ui\\PtMainWindow.xaml" />
   </ItemGroup>
 
   <ItemGroup>

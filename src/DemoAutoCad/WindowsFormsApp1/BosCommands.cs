@@ -85,7 +85,7 @@ namespace AutoCadPlugin.Commands
                         placement.Routes.Add(new BosZoneRoute { Zone = zone, Points = points });
                     }
 
-                    placement.ActualCableLengthMeters = CalculateActualCableLength(placement.BosPoint, placement.Routes);
+                    placement.ActualCableLengthMeters = CalculateActualCableLength(doc.Database, placement.BosPoint, placement.Routes);
                     if (placement.ActualCableLengthMeters > plan.BosModel.MaxCableLengthMeters)
                         throw new InvalidOperationException(string.Format(
                             "Фактическая длина трасс для БОС №{0} составляет {1:N2} м и превышает лимит модели {2:N2} м.",
@@ -127,7 +127,7 @@ namespace AutoCadPlugin.Commands
                                 BosNumber = placement.Unit.Number,
                                 ZoneName = route.Zone.Name,
                                 PlannedCableLengthMeters = (route.Zone.ZoneLengthMeters + route.Zone.LeadLengthMeters),
-                                ActualCableLengthMeters = CalculateActualCableLength(placement.BosPoint,
+                                ActualCableLengthMeters = CalculateActualCableLength(doc.Database, placement.BosPoint,
                                     new List<BosZoneRoute> { route }),
                                 EntityHandle = routeId.Handle.Value
                             });
@@ -156,8 +156,25 @@ namespace AutoCadPlugin.Commands
             }
         }
 
-        private static double CalculateActualCableLength(Point3d bosPoint, System.Collections.Generic.IList<BosZoneRoute> routes)
+        private static double CalculateActualCableLength(Database database, Point3d bosPoint, System.Collections.Generic.IList<BosZoneRoute> routes)
         {
+            var unitName = database.Insunits.ToString();
+            double metersPerDrawingUnit;
+            switch (unitName)
+            {
+                case "Meters": metersPerDrawingUnit = 1.0; break;
+                case "Millimeters": metersPerDrawingUnit = 0.001; break;
+                case "Centimeters": metersPerDrawingUnit = 0.01; break;
+                case "Kilometers": metersPerDrawingUnit = 1000.0; break;
+                case "Inches": metersPerDrawingUnit = 0.0254; break;
+                case "Feet": metersPerDrawingUnit = 0.3048; break;
+                case "Yards": metersPerDrawingUnit = 0.9144; break;
+                default:
+                    throw new InvalidOperationException(
+                        "Единицы чертежа не заданы или не поддерживаются (INSUNITS=" + unitName +
+                        "). Установите единицы DWG: метры, миллиметры, сантиметры, километры, дюймы, футы или ярды.");
+            }
+
             var total = 0.0;
             foreach (var route in routes)
             {
@@ -166,7 +183,7 @@ namespace AutoCadPlugin.Commands
                 {
                     var dx = point.X - previous.X;
                     var dy = point.Y - previous.Y;
-                    total += Math.Sqrt(dx * dx + dy * dy);
+                    total += Math.Sqrt(dx * dx + dy * dy) * metersPerDrawingUnit;
                     previous = point;
                 }
             }

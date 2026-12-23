@@ -11,6 +11,7 @@ namespace AutoCadPlugin.Commands
     public class PtCommands
     {
         private static readonly Pt.Abstractions.ILayoutManager Layout = PtServiceRegistry.LayoutManager;
+        public static string PendingCsvImportPath { get; set; }
 
 
         [CommandMethod("PLACEPT")]
@@ -110,6 +111,31 @@ namespace AutoCadPlugin.Commands
             catch (System.Exception ex)
             {
                 doc.Editor.WriteMessage("\\nОшибка изменения штриховки: " + ex.Message);
+            }
+        }
+
+        [CommandMethod("PTIMPORTCSV", CommandFlags.Modal)]
+        public void ImportTemplatesFromCsv()
+        {
+            var doc = AcApp.DocumentManager.MdiActiveDocument;
+            var path = PendingCsvImportPath;
+            PendingCsvImportPath = null;
+            if (doc == null || string.IsNullOrWhiteSpace(path)) return;
+
+            try
+            {
+                var result = LegendImportService.ImportFromCsvFile(doc.Database, path);
+                PtPersistenceService.Save(doc.Database, PtDocumentRegistry.GetByDatabase(doc.Database));
+                doc.Editor.WriteMessage(string.Format("\\nИмпорт CSV завершён. Добавлено: {0}; пропущено: {1}.",
+                    result.Imported, result.Skipped));
+                foreach (var message in result.Messages.Take(8))
+                    doc.Editor.WriteMessage("\\n  " + message);
+                PtPaletteHost.RefreshForActiveDocument();
+                doc.Editor.Regen();
+            }
+            catch (System.Exception ex)
+            {
+                doc.Editor.WriteMessage("\\nОшибка импорта CSV: " + ex.Message);
             }
         }
 

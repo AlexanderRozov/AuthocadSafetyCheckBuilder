@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
+using System.IO;
 using System.Windows.Forms;
 using AutoCadPlugin.Commands;
 using Pt.Models;
@@ -318,6 +319,9 @@ namespace Pt.ui
             var importCsv = new Button { Text = "Импорт CSV", AutoSize = true };
             importCsv.Click += (s, e) => ImportTemplatesFromCsv();
             actions.Controls.Add(importCsv);
+            var importDwg = new Button { Text = "Импорт блока из DWG", AutoSize = true };
+            importDwg.Click += (s, e) => ImportTemplateFromDwg();
+            actions.Controls.Add(importDwg);
             var delete = new Button { Text = "Удалить выбранный шаблон", AutoSize = true };
             delete.Click += (s, e) => DeleteSelectedTemplate();
             actions.Controls.Add(delete);
@@ -325,9 +329,90 @@ namespace Pt.ui
             refresh.Click += (s, e) => RefreshTemplates();
             actions.Controls.Add(refresh);
             root.Controls.Add(actions, 0, 3);
-            root.Controls.Add(new Label { AutoSize = true, Text = "Импорт DWG доступен следующим этапом. CSV импортируется в контексте активного чертежа." }, 0, 4);
+            root.Controls.Add(new Label { AutoSize = true, Text = "CSV и DWG импортируются в контексте активного чертежа; блоки из DWG копируются в текущий документ." }, 0, 4);
             RefreshTemplates();
             return page;
+        }
+
+        private void ImportTemplateFromDwg()
+        {
+            using (var fileDialog = new OpenFileDialog
+            {
+                Filter = "Чертёж AutoCAD (*.dwg)|*.dwg",
+                Title = "Выберите DWG с блоком шаблона"
+            })
+            {
+                if (fileDialog.ShowDialog(this) != DialogResult.OK) return;
+
+                try
+                {
+                    var blockNames = PrecreatedBlockService.ListBlockNames(fileDialog.FileName);
+                    if (blockNames.Count == 0)
+                    {
+                        MessageBox.Show("В выбранном DWG не найдено именованных блоков.", "Импорт DWG",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+
+                    using (var dialog = new Form
+                    {
+                        Text = "Импорт блока из DWG",
+                        FormBorderStyle = FormBorderStyle.FixedDialog,
+                        StartPosition = FormStartPosition.CenterParent,
+                        MinimizeBox = false,
+                        MaximizeBox = false,
+                        Width = 430,
+                        Height = 230
+                    })
+                    {
+                        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(10), ColumnCount = 2, RowCount = 4 };
+                        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 115));
+                        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                        dialog.Controls.Add(layout);
+
+                        var block = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, DataSource = blockNames };
+                        var name = new TextBox { Dock = DockStyle.Fill, Text = Path.GetFileNameWithoutExtension(fileDialog.FileName) };
+                        var description = new TextBox { Dock = DockStyle.Fill };
+                        layout.Controls.Add(new Label { Text = "Блок:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+                        layout.Controls.Add(block, 1, 0);
+                        layout.Controls.Add(new Label { Text = "Имя шаблона:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
+                        layout.Controls.Add(name, 1, 1);
+                        layout.Controls.Add(new Label { Text = "Описание:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 2);
+                        layout.Controls.Add(description, 1, 2);
+                        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, AutoSize = true };
+                        var ok = new Button { Text = "Импортировать", DialogResult = DialogResult.OK, AutoSize = true };
+                        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, AutoSize = true };
+                        buttons.Controls.Add(ok);
+                        buttons.Controls.Add(cancel);
+                        layout.Controls.Add(buttons, 0, 3);
+                        layout.SetColumnSpan(buttons, 2);
+                        dialog.AcceptButton = ok;
+                        dialog.CancelButton = cancel;
+
+                        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                        if (block.SelectedItem == null || string.IsNullOrWhiteSpace(name.Text))
+                        {
+                            MessageBox.Show("Выберите блок и укажите имя шаблона.", "Импорт DWG",
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            return;
+                        }
+
+                        PtCommands.PendingDwgImportPath = fileDialog.FileName;
+                        PtCommands.PendingDwgBlockName = block.SelectedItem.ToString();
+                        PtCommands.PendingDwgDisplayName = name.Text.Trim();
+                        PtCommands.PendingDwgDescription = description.Text.Trim();
+                        RunCommand("PTIMPORTDWGTEMPLATE");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(ex.Message, "Импорт DWG", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
         }
 
         private void ImportTemplatesFromCsv()
@@ -470,9 +555,9 @@ namespace Pt.ui
                 PtInteractionSession.BeginCreateTable();
             else if (command == "PTPICKLEGENDTABLE")
                 PtInteractionSession.BeginImportLegendTable();
-            else if (command == "PTIMPORTCSV")
+            else if (command == "PTIMPORTCSV" || command == "PTIMPORTDWGTEMPLATE")
             {
-                // The selected file path is passed through the pending import request.
+                // The selected file and import options are passed through the pending import request.
             }
             else if (command == "PTPICKDETECTOR" || command == "PTPICKPRECREATE")
             {

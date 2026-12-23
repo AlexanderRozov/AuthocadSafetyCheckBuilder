@@ -113,6 +113,41 @@ namespace AutoCadPlugin.Commands
             }
         }
 
+        [CommandMethod("PTDELETETEMPLATE", CommandFlags.Modal)]
+        public void DeletePrecreatedTemplate()
+        {
+            var doc = AcApp.DocumentManager.MdiActiveDocument;
+            if (doc == null) return;
+            var prompt = new PromptStringOptions("\\nID шаблона для удаления: ") { AllowSpaces = false };
+            var result = doc.Editor.GetString(prompt);
+            if (result.Status != PromptStatus.OK) return;
+
+            try
+            {
+                var template = PrecreatedTemplateRepository.Get(result.StringResult);
+                if (template == null)
+                {
+                    doc.Editor.WriteMessage("\\nШаблон не найден в библиотеке текущего чертежа.");
+                    return;
+                }
+
+                if (PrecreatedBlockService.IsTemplateInUse(template.Id))
+                {
+                    doc.Editor.WriteMessage("\\nШаблон используется размещёнными объектами. Удаление запрещено.");
+                    return;
+                }
+
+                PrecreatedTemplateRepository.Remove(template.Id);
+                PtPersistenceService.Save(doc.Database, PtDocumentRegistry.GetByDatabase(doc.Database));
+                doc.Editor.WriteMessage("\\nШаблон удалён из библиотеки. Определение блока сохранено в чертеже.");
+                PtPaletteHost.RefreshForActiveDocument();
+            }
+            catch (System.Exception ex)
+            {
+                doc.Editor.WriteMessage("\\nОшибка удаления шаблона: " + ex.Message);
+            }
+        }
+
         [CommandMethod("PTPICKPRECREATE", CommandFlags.Modal | CommandFlags.Interruptible)]
         public void PickPrecreatedTemplate()
         {
